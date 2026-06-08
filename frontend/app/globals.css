@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  @apply bg-ink-900 text-fog-3 font-sans antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 80% -10%, #0e1b2e55, transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, #0c1f1955, transparent 55%);
+  background-attachment: fixed;
+}
+
+/* Hairline blueprint grid behind panels */
+.grid-texture {
+  background-image:
+    linear-gradient(to right, #ffffff05 1px, transparent 1px),
+    linear-gradient(to bottom, #ffffff05 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.panel {
+  @apply rounded-lg border border-line bg-ink-800/80 shadow-panel backdrop-blur-sm;
+}
+
+/* Custom scrollbars to keep the instrument feel */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #1e2a3d;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #2c3c56;
+  background-clip: padding-box;
+}
+
+.mono {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-feature-settings: "tnum" 1, "calt" 1;
+}
+
+/* Code surface line numbers */
+.code-line {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
