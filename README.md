@@ -20,9 +20,16 @@ ANALYZE  → derive a behaviour spec from the source (what it does, not how)
 SPEC     → generate a pytest suite from that spec (the oracle)
 GENERATE → migrate (→ Python) or refactor (in place)
 RUN      → execute pytest in a throwaway Docker sandbox
-DIAGNOSE → parse failures into a structured cause
-REPAIR   → patch the code, then RUN again — until green or budget reached
+DIAGNOSE → classify the failure: oracle defect vs. code defect
+REPAIR   → fix the test-suite (NameError/Import/Syntax) OR patch the code
+           (logic/assertion), then RUN again — until green or budget reached
 ```
+
+**Two-track repair.** A generated oracle can itself be buggy (e.g. a test referencing the
+JavaScript `Error` instead of a Python exception). Rosetta classifies each failure: defects
+that live in the test file are repaired on the *oracle* track, while logic and assertion
+failures are repaired on the *code* track — so a flawed test can't stall the loop forever,
+and the code track is never tricked into "fixing" working code to satisfy a broken test.
 
 Built as a [LangGraph](https://langchain-ai.github.io/langgraph/) state machine; every
 node streams live to the cockpit over Server-Sent Events.

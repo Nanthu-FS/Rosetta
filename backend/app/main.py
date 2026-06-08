@@ -54,35 +54,40 @@ async def sample():
         "mode": "migrate",
         "source_language": "javascript",
         "target_language": "python",
-        "filename": "money",
+        "filename": "textutil",
         "source_code": SAMPLE_JS,
     }
 
 
-SAMPLE_JS = """// money.js — tiny money utilities
-function parseAmount(str) {
-  if (typeof str !== 'string') throw new Error('expected string');
-  const cleaned = str.replace(/[$,\\s]/g, '');
-  if (!/^-?\\d+(\\.\\d{1,2})?$/.test(cleaned)) throw new Error('invalid amount');
-  return Math.round(parseFloat(cleaned) * 100);
+SAMPLE_JS = """// textutil.js — small, dependency-free text helpers
+function slugify(text) {
+  if (typeof text !== 'string') throw new Error('expected string');
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }
 
-function formatCents(cents) {
-  const sign = cents < 0 ? '-' : '';
-  const abs = Math.abs(cents);
-  const dollars = Math.floor(abs / 100);
-  const rem = String(abs % 100).padStart(2, '0');
-  return `${sign}$${dollars}.${rem}`;
+function titleCase(text) {
+  return text
+    .split(' ')
+    .map((w) => (w.length === 0 ? w : w[0].toUpperCase() + w.slice(1).toLowerCase()))
+    .join(' ');
 }
 
-function splitEvenly(cents, n) {
-  if (n <= 0) throw new Error('n must be positive');
-  const base = Math.floor(cents / n);
-  const out = new Array(n).fill(base);
-  let remainder = cents - base * n;
-  for (let i = 0; i < remainder; i++) out[i] += 1;
-  return out;
+function wordCount(text) {
+  const trimmed = text.trim();
+  if (trimmed === '') return 0;
+  return trimmed.split(/\\s+/).length;
 }
 
-module.exports = { parseAmount, formatCents, splitEvenly };
+function truncate(text, max) {
+  if (max < 0) throw new Error('max must be non-negative');
+  if (text.length <= max) return text;
+  if (max <= 3) return '.'.repeat(max);
+  return text.slice(0, max - 3) + '...';
+}
+
+module.exports = { slugify, titleCase, wordCount, truncate };
 """

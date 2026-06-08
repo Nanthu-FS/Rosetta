@@ -39,11 +39,13 @@ Hard rules:
 - Reference ONLY public names that appear VERBATIM in the source. Do not invent
   snake_case aliases or rename anything (if the source exports `parseAmount`, call
   `target.parseAmount`, never `target.parse_amount`).
-- Derive every expected value by carefully tracing the ACTUAL source logic step by step —
-  never by assuming a convention. If unsure of an exact output, omit that assertion rather
-  than guess.
+- This is a PYTHON test file. Use Python built-in exceptions only. For any case where the
+  source throws/raises an error, assert `with pytest.raises(Exception):` — NEVER reference
+  JavaScript names like `Error`, and do not import undefined names.
+- Derive every expected value by carefully tracing the ACTUAL source logic step by step,
+  using Python semantics (note integer floor division rounds toward negative infinity).
+  If unsure of an exact output, omit that assertion rather than guess.
 - Deterministic only: no network, filesystem, randomness, or sleeping.
-- Use `pytest.raises(...)` for error cases.
 Output ONLY a single pytest file in one ```python code block."""
 
 SPEC_USER = """Behaviour specification:
@@ -59,6 +61,29 @@ The implementation under test is importable as `target` (target.py sits next to 
 Write a pytest file (6-15 focused tests) covering the happy path, edge cases and error
 conditions. Use the EXACT public names from the source. Begin with `import pytest` and
 `import target`. Output ONLY the pytest file in one ```python block."""
+
+# ---- 2b. AUDIT (verify the oracle against the source) -------------------------
+
+AUDIT_SYSTEM = """You audit a pytest oracle against the authoritative source module. The
+source is GROUND TRUTH. For every assertion, mentally execute the SOURCE step by step and
+confirm the expected value is EXACTLY what the source produces — pay special attention to
+off-by-one slicing (e.g. slice(0, max-3)), boundary conditions (<= vs <), early returns,
+and integer/floor semantics. Correct any assertion whose expected value does not match the
+source. Do not remove tests or reduce coverage. Keep `import pytest` and `import target`.
+Output ONLY the corrected pytest file in one ```python block."""
+
+AUDIT_USER = """Authoritative source ({source_language}) — GROUND TRUTH:
+```{source_language}
+{source_code}
+```
+
+pytest oracle to audit (fix only wrong expected values; keep structure & coverage):
+```python
+{tests}
+```
+
+Trace the source for each assertion and output ONLY the corrected pytest file."""
+
 
 # ---- 3a. PORT (migrate) -------------------------------------------------------
 
@@ -127,6 +152,41 @@ pytest output:
 
 Diagnose the failure and output the FULL corrected {target_language} module that makes the
 tests pass. Output ONLY the corrected module in one code block."""
+
+
+# ---- 4b. REPAIR ORACLE (test-side defect) -------------------------------------
+
+REPAIR_TESTS_SYSTEM = """You are fixing a DEFECT in a pytest oracle — a bug in the TEST code
+itself, not in the module under test. Typical defects: an undefined name (e.g. referencing
+the JavaScript `Error` instead of using `pytest.raises(Exception)`), a bad/missing import, a
+syntax error, or referencing a public name that does not exist in the source module.
+Fix ONLY the defect. Do NOT weaken coverage, delete tests, or change expected values that
+correctly reflect the source behaviour. Output ONLY the corrected pytest file in one block."""
+
+REPAIR_TESTS_USER = """The pytest oracle below has a defect in the TEST code.
+
+Source of truth ({source_language}) — expected values must reflect this:
+```{source_language}
+{source_code}
+```
+
+Module under test (target.py — assume this is correct, do not test private names):
+```python
+{code}
+```
+
+Current oracle (fix the defect in here):
+```python
+{tests}
+```
+
+pytest output showing the defect:
+```
+{test_output}
+```
+
+Output ONLY the corrected pytest file. Keep `import pytest` and `import target`,
+use `pytest.raises(Exception)` for error cases, and reference only names that exist."""
 
 
 def render(template: str, **kw) -> str:

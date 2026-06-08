@@ -13,8 +13,10 @@ flowchart TD
     F --> G
     G --> H{All tests<br/>green?}
     H -->|Yes| I([DONE — verified])
-    H -->|No, budget left| J[DIAGNOSE<br/>parse failures → root cause]
-    J --> K[REPAIR<br/>patch the code]
+    H -->|No, budget left| J{Defect in<br/>oracle or code?}
+    J -->|Oracle: NameError /<br/>Import / Syntax| M[REPAIR ORACLE<br/>fix the test file]
+    J -->|Code: logic /<br/>assertion failure| K[REPAIR CODE<br/>patch the module]
+    M --> G
     K --> G
     H -->|No, budget exhausted| L([DONE — unverified])
 
