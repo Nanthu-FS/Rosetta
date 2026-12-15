@@ -1,99 +1,101 @@
-# Rosetta
+# Rosetta: verification-first code migration with a local LLM
 
-**Verification-first AI code migration & refactoring — powered by a local LLM.**
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-agent-1C3C3C)
+![Docker](https://img.shields.io/badge/Docker-sandbox-2496ED?logo=docker&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-14-000000?logo=nextdotjs)
+![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
-Rosetta translates a self-contained module into Python (Migrate) or cleans it up in
-its own language (Refactor) — and *proves the result is correct* by generating a
-pytest oracle and iterating in a sandbox until every test is green. No cloud, no API
-keys: the model runs locally via [Ollama](https://ollama.com).
+Rosetta translates a self-contained module into Python (**Migrate**) or cleans it up in its own language (**Refactor**), and then **proves the result is correct**. It writes a pytest suite from what the original code does, runs it in a sandbox, and keeps repairing until every test is green. The model runs locally through [Ollama](https://ollama.com). No cloud, no API keys.
 
-The core idea: an LLM that "ports your code" is a guess. An LLM whose port must pass a
-generated, executable test-suite is an **engine with a feedback loop**. Tests are the
-oracle; the agent repairs until the oracle is satisfied.
+An LLM that "ports your code" is a guess. An LLM whose port has to pass an executable test suite is an engine with a feedback loop.
 
----
+## Demo
 
-## The loop
+<!-- Add a short GIF of the timeline going analyze → oracle → port → run → repair → green: -->
+<!-- ![Rosetta demo](docs/demo.gif) -->
+
+Click **Sample** to load a small JavaScript money library and hit **Migrate & verify**.
+
+## Highlights
+
+- **Tests as the oracle:** the agent derives a behaviour spec, writes pytest from it, and only reports "verified" when the suite passes.
+- **Verifies the verifier:** the generated tests are audited against the source before they're trusted.
+- **Two-track repair:** a generated test can be buggy too (for example, a test that uses JavaScript's `Error` instead of a Python exception). Rosetta decides whether each failure lives in the test file or in the code, and repairs the right one. A broken test can't stall the loop, and working code is never "fixed" to satisfy a bad test.
+- **LangGraph state machine** with every step streamed live to the UI over Server-Sent Events.
+
+## How it works
 
 ```
 ANALYZE  → derive a behaviour spec from the source (what it does, not how)
 SPEC     → generate a pytest suite from that spec (the oracle)
-GENERATE → migrate (→ Python) or refactor (in place)
-RUN      → execute pytest in a throwaway Docker sandbox
-DIAGNOSE → classify the failure: oracle defect vs. code defect
-REPAIR   → fix the test-suite (NameError/Import/Syntax) OR patch the code
-           (logic/assertion), then RUN again — until green or budget reached
+GENERATE → migrate (→ Python) or refactor (same language)
+RUN      → run pytest in a throwaway Docker container
+DIAGNOSE → is the failure in the tests or in the code?
+REPAIR   → fix the test file (NameError / import / syntax) or patch the code
+           (logic / assertion), then RUN again until green or out of budget
 ```
 
-**Two-track repair.** A generated oracle can itself be buggy (e.g. a test referencing the
-JavaScript `Error` instead of a Python exception). Rosetta classifies each failure: defects
-that live in the test file are repaired on the *oracle* track, while logic and assertion
-failures are repaired on the *code* track — so a flawed test can't stall the loop forever,
-and the code track is never tricked into "fixing" working code to satisfy a broken test.
-
-Built as a [LangGraph](https://langchain-ai.github.io/langgraph/) state machine; every
-node streams live to the cockpit over Server-Sent Events.
+A full diagram is in [docs/architecture.md](docs/architecture.md).
 
 ## Stack
 
-| Layer    | Tech |
-|----------|------|
-| Model    | Ollama · `qwen2.5-coder:14b` (configurable; fits 16 GB VRAM) |
-| Orchestration | FastAPI + LangGraph, SSE streaming |
-| Sandbox  | `python:3.12-slim` Docker container per run (no network, mem-capped); subprocess fallback |
-| Cockpit  | Next.js 14 + Tailwind, `prism-react-renderer`, Geist |
+| Layer | Tech |
+|---|---|
+| Model | Ollama · `qwen2.5-coder:14b` (configurable, fits in 16 GB of VRAM) |
+| Orchestration | FastAPI · LangGraph · SSE streaming |
+| Sandbox | One `python:3.12-slim` Docker container per run, memory- and time-capped; subprocess fallback |
+| UI | Next.js 14 · Tailwind CSS · prism-react-renderer |
 
-## Quickstart
+## Run it
 
-### Prerequisites
-- [Ollama](https://ollama.com) running locally, with a model pulled:
-  ```bash
-  ollama pull qwen2.5-coder:14b
-  ```
-- **Docker** (for the isolated sandbox). Without it, set `SANDBOX_BACKEND=subprocess`.
-- Python 3.10+ and Node 18+.
+**You need:** [Ollama](https://ollama.com) with a model pulled, Docker (or set `SANDBOX_BACKEND=subprocess`), Python 3.10+ and Node 18+.
 
-### Backend
+```bash
+ollama pull qwen2.5-coder:14b
+```
+
+**Backend**
+
 ```bash
 cd backend
-python -m venv .venv && . .venv/Scripts/activate   # Windows
-# source .venv/bin/activate                          # macOS/Linux
+python -m venv .venv
+. .venv/Scripts/activate        # Windows
+# source .venv/bin/activate     # macOS / Linux
 pip install -r requirements.txt
-cp .env.example .env          # adjust model / sandbox if needed
+cp .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-### Frontend
+**Frontend**
+
 ```bash
 cd frontend
 npm install
 npm run dev     # http://localhost:3000
 ```
 
-Open the cockpit, click **Sample** to load a tiny JavaScript money library, and hit
-**Migrate & verify**. Watch the timeline run analyze → oracle → port → run → repair
-until the suite goes green.
-
 ## Configuration (`backend/.env`)
 
 | Variable | Default | Notes |
-|----------|---------|-------|
+|---|---|---|
 | `ROSETTA_MODEL` | `qwen2.5-coder:14b` | Any Ollama model |
 | `MAX_REPAIR_ITERATIONS` | `6` | Repair attempts before giving up |
 | `SANDBOX_BACKEND` | `docker` | `docker` or `subprocess` |
 | `SANDBOX_IMAGE` | `python:3.12-slim` | Image used per run |
 | `SANDBOX_TIMEOUT_SECONDS` | `60` | Hard timeout per test run |
 
-## Scope & honest limits
+## Scope and honest limits
 
-Rosetta shines on **self-contained logic** with deterministic inputs→outputs: parsers,
-validators, algorithms, data transforms, utility libraries. It is *not* a whole-app
-converter — code that depends on a GUI, network, database, or real-time/threaded
-behaviour has no clean pytest oracle and won't verify without mocks.
+- Works best on **self-contained logic** with predictable inputs and outputs: parsers, validators, algorithms, data transforms, utility libraries.
+- It is not a whole-app converter. Code that depends on a GUI, network, database or threads has no clean pytest oracle without mocks.
+- The Docker sandbox currently keeps network access on so `pip` can install pytest inside the container. Pre-baking pytest into the image would let it run fully offline.
+- v1 targets Python. The sandbox is a pluggable interface, so Vitest, `go test` or `cargo test` runners can be added behind the same contract.
 
-v1 runs a **Python** target runner. The sandbox layer is a pluggable interface, so
-TypeScript (Vitest), Go (`go test`) and Rust (`cargo test`) runners can drop in behind
-the same contract.
+## What I learned
+
+<!-- Optional: 2 or 3 lines in your own words. -->
 
 ## License
+
 MIT
